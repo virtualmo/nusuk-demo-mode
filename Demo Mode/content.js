@@ -281,7 +281,7 @@
   function pass() { try { passInner(); } catch (e) { console.debug('Demo Mode:', e); } }
   function passInner() {
     const root = document.body || document.documentElement;
-    if (NUSUK) { nusukHeader(document); if (/^\/profile\/[0-9a-f\-]{36}$/i.test(location.pathname)) nusukProfile(document); }
+    if (NUSUK) { nusukHeader(document); if (/^\/profile\/[0-9a-f\-]{36}$/i.test(location.pathname)) { nusukProfile(document); nusukHideProfile(document); } else nusukHidePhotos(document); }
     learnFrom(root);
     if (pending.length) { learned = union(learned, pending); buildRules(learned, extra); saveLearned(); }
     scrub(root);
@@ -336,6 +336,25 @@
       }
     }
     for (const k of ['english', 'arabic']) if (parts[k].length > 1) learn('name', parts[k].join(' '));
+  }
+  // On My Profile every answer is personal, so blur them all (labels stay readable), and the personal photo.
+  function nusukHideProfile(doc) {
+    for (const row of doc.querySelectorAll('.row')) {
+      // rows of "label | answer" pairs: every second column is an answer
+      const c = [...row.children];
+      if (!c.length || c.length % 2 || !c.every((e) => e.classList.contains('col-md-6'))) continue;
+      for (let i = 1; i < c.length; i += 2) {
+        if (c[i - 1].querySelector('input,select,textarea')) continue;
+        const f = c[i].querySelector('input,select,textarea') || c[i];
+        blur(f); f.dataset.demoSpot = '1';
+      }
+    }
+    nusukHidePhotos(doc);
+  }
+  function nusukHidePhotos(doc) {
+    for (const img of doc.querySelectorAll('.personal-photo img, img.personal-photo')) {
+      if (img.style.getPropertyValue('filter') !== 'blur(18px)') img.style.setProperty('filter', 'blur(18px)', 'important');
+    }
   }
   async function nusukFetch() {
     const { nusukAt = 0 } = await chrome.storage.local.get('nusukAt');
