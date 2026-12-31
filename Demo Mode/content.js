@@ -68,14 +68,17 @@
   let RULES = [];
   function buildRules(learned, extra) {
     const rules = [];
-    const names = [], words = new Set();
+    const names = [], words = new Set(), firsts = new Set();
     for (const { type, value } of learned) {
-      if (type === 'name') { names.push(value); for (const w of value.split(/[\s\-]+/)) if (w.length >= 3) words.add(w); }
+      if (type !== 'name') continue;
+      const ws = value.split(/[\s\-]+/).filter(Boolean);
+      if (ws.length > 1) { names.push(value); firsts.add(ws[0].toLowerCase()); }
+      for (const w of ws) if (w.length >= 3) words.add(w);
     }
     // full names first, longest first, then single name words
     names.sort((a, b) => b.length - a.length);
     for (const n of names) rules.push([new RegExp(`(?<![\\p{L}])${n.split(/\s+/).map(esc).join('[\\s,]+')}(?![\\p{L}])`, 'giu'), (m) => keepCase(m, /[\u0600-\u06FF]/.test(m) ? 'اسم الحاج' : 'Demo Pilgrim')]);
-    for (const w of [...words].sort((a, b) => b.length - a.length)) rules.push([new RegExp(`(?<![\\p{L}])${esc(w)}(?![\\p{L}])`, 'giu'), (m) => keepCase(m, /[\u0600-\u06FF]/.test(m) ? 'الحاج' : 'Pilgrim')]);
+    for (const w of [...words].sort((a, b) => b.length - a.length)) rules.push([new RegExp(`(?<![\\p{L}])${esc(w)}(?![\\p{L}])`, 'giu'), (m) => keepCase(m, /[\u0600-\u06FF]/.test(m) ? 'الحاج' : (firsts.has(w.toLowerCase()) ? 'Demo' : 'Pilgrim'))]);
     for (const { type, value } of learned) {
       if (type === 'passport') rules.push([new RegExp(`(?<![A-Z0-9])${loose(value)}(?![A-Z0-9])`, 'gi'), 'X0000000']);
       else if (type === 'date') { const p = parseDate(value); if (p) for (const re of dateRegexes(p)) rules.push([re, '01 Jan 1990']); else rules.push([new RegExp(esc(value), 'gi'), '01 Jan 1990']); }
@@ -97,12 +100,12 @@
     if (!out.length) return t;
     t = t.replace(/\uE000(\d+)\uE001/g, (_, i) => out[+i]);
     // first + last name side by side: show one "Demo Pilgrim", not two
-    return t.replace(/(?:Demo Pilgrim|Pilgrim)(?:[\s,/]+(?:Demo Pilgrim|Pilgrim))+/gi, (m) => keepCase(m, 'Demo Pilgrim'));
+    return t.replace(/(?:Demo Pilgrim|Demo|Pilgrim)(?:[\s,/]+(?:Demo Pilgrim|Demo|Pilgrim))+/gi, (m) => keepCase(m, 'Demo Pilgrim'));
   }
 
   // ---------- learning: read values that sit next to a known label ----------
   let learned = [], extra = [], pending = [];
-  const DUMMY = /(pilgrim|اسم الحاج|الحاج|X0000000|01 Jan 1990|SA00 0000|example\.com|•••)/i;
+  const DUMMY = /(pilgrim|\bdemo\b|اسم الحاج|الحاج|X0000000|01 Jan 1990|SA00 0000|example\.com|•••)/i;
   const known = (type, value) => learned.some((l) => l.type === type && l.value.toLowerCase() === value.toLowerCase());
   function learn(type, raw) {
     if (!raw) return false;
@@ -170,7 +173,7 @@
       const r = f.getBoundingClientRect(); if (!r.width || !lr.width) continue;
       if ((r.top >= lr.top + lr.height / 2 && r.top - lr.bottom < 60 && Math.abs(r.left - lr.left) < 40) || (Math.abs((r.top + r.bottom) / 2 - (lr.top + lr.bottom) / 2) < 12 && r.left >= lr.right - 2 && r.left - lr.right < 300)) fields.push(f);
     }
-    if (fields.length) { const f = fields[0]; f.style.filter = 'blur(6px)'; f.dataset.demoSpot = '1'; return; }
+    if (fields.length) { const f = fields[0]; blur(f); f.dataset.demoSpot = '1'; return; }
     // text value: the next element after the label (or after the label's wrapper)
     let v = labelEl.nextElementSibling;
     if (!v && labelEl.parentElement && labelEl.parentElement.children.length === 1) v = labelEl.parentElement.nextElementSibling;
@@ -201,6 +204,39 @@
     }
   }
 
+
+  // blur a field; !important so the site's own styles can't undo it
+  function blur(el) { if (el.style.getPropertyValue('filter') !== 'blur(6px)') el.style.setProperty('filter', 'blur(6px)', 'important'); }
+
+  // ---------- dates split into Day / Month / Year boxes ----------
+  const leafText = (e) => (e.tagName === 'SELECT' ? (e.selectedOptions[0] ? e.selectedOptions[0].text : '') : (e.tagName === 'INPUT' ? e.value : e.textContent)).trim().toLowerCase();
+  function hideSplitDates(root) {
+    const dates = learned.filter((l) => l.type === 'date').map((l) => parseDate(l.value)).filter(Boolean);
+    if (!dates.length || !root.querySelectorAll) return;
+    const cands = [...root.querySelectorAll('select,input,span,div,p,b,strong,li,button')].filter((e) => e.tagName === 'SELECT' || e.tagName === 'INPUT' || e.children.length === 0);
+    for (const { y, mo, d } of dates) {
+      const isY = (t) => t === String(y);
+      const isM = (t) => t === String(mo) || t === String(mo).padStart(2, '0') || t === MONTHS[mo - 1] || t === MONTHS_LONG[mo - 1];
+      const isD = (t) => t === String(d) || t === String(d).padStart(2, '0');
+      for (const ye of cands) {
+        if (!isY(leafText(ye))) continue;
+        // climb until the same box group also holds the day and the month
+        let box = ye.parentElement;
+        for (let i = 0; i < 6 && box; i++, box = box.parentElement) {
+          const inBox = cands.filter((e) => box.contains(e));
+          const dEl = inBox.find((e) => isD(leafText(e))), mEl = inBox.find((e) => isM(leafText(e)));
+          if (dEl && mEl) {
+            for (const [el, rep] of [[dEl, '01'], [mEl, 'January'], [ye, '1990']]) {
+              if (el.tagName === 'SELECT' || el.tagName === 'INPUT') { blur(el); el.dataset.demoDate = '1'; }
+              else if (el.textContent !== rep) el.textContent = rep;
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
   // ---------- replacing ----------
   const seenRoots = new WeakSet();
   function scrubText(n) { const v = n.nodeValue; if (v && v.trim()) { const f = fix(v); if (f !== v) n.nodeValue = f; } }
@@ -214,8 +250,8 @@
         // never change form values (they may be submitted); blur fields that hold personal details instead
         const v = fieldValue(el) || '';
         const hit = v && fix(v) !== v;
-        if (hit && !el.dataset.demoBlur) { el.style.filter = 'blur(6px)'; el.dataset.demoBlur = '1'; }
-        else if (!hit && el.dataset.demoBlur && !el.dataset.demoSpot) { el.style.filter = ''; delete el.dataset.demoBlur; }
+        if (hit) { blur(el); el.dataset.demoBlur = '1'; }
+        else if (el.dataset.demoBlur && !el.dataset.demoSpot && !el.dataset.demoDate) { el.style.removeProperty('filter'); delete el.dataset.demoBlur; }
       }
       for (const a of ['title', 'aria-label', 'placeholder', 'alt']) { const v = el.getAttribute(a); if (v) { const f = fix(v); if (f !== v) el.setAttribute(a, f); } }
       const sr = (chrome.dom && chrome.dom.openOrClosedShadowRoot) ? chrome.dom.openOrClosedShadowRoot(el) : el.shadowRoot;
@@ -245,6 +281,7 @@
     learnFrom(root);
     if (pending.length) { learned = union(learned, pending); buildRules(learned, extra); saveLearned(); }
     scrub(root);
+    hideSplitDates(root);
   }
 
   let queued = false;
