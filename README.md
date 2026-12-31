@@ -1,8 +1,10 @@
 # Demo Mode – Hide My Details
 
-A Chrome extension that hides your personal details on screen, so you can record a video or share your screen without showing them.
+A Chrome extension for **Nusuk Hajj** that hides your personal details on screen, so you can record a video or share your screen without showing them.
 
-**No setup.** On Nusuk it reads your details from your own Nusuk profile and hides them on every page, including the Almosafer flight booking inside Nusuk. On other sites it spots details by their labels ("Name", "Passport Number", "Date of Birth"…) and by pattern (IBAN, email, phone).
+**No setup.** It reads your details from your own Nusuk profile and hides them on every Nusuk page, including the Almosafer flight booking inside Nusuk.
+
+**Other websites:** it also tries on any site, spotting details by their labels ("Name", "Passport Number", "Date of Birth"…) and by pattern (IBAN, email, phone). It's built and tested for Nusuk, so on other sites check your screen before you share.
 
 | Before | After |
 |---|---|
