@@ -163,7 +163,7 @@
 
 
   // ---------- values hidden only where they sit next to their label (a country is not secret on its own) ----------
-  const SPOT_LABELS = /^(nationality|issuing\s*country|country\s*of\s*issue|issue\s*place|place\s*of\s*issue|country\s*of\s*residence|residence\s*country|birthplace|place\s*of\s*birth|الجنسية|بلد\s*الإصدار|مكان\s*الميلاد)$/i;
+  const SPOT_LABELS = /^((passport\s*)?nationality|(passport\s*)?issuing\s*country|country\s*of\s*issue|issue\s*place|place\s*of\s*issue|country\s*of\s*residence|residence\s*country|birthplace|place\s*of\s*birth|الجنسية|بلد\s*الإصدار|مكان\s*الميلاد)$/i;
   function hideSpot(labelEl) {
     const fields = [];
     const lr = labelEl.getBoundingClientRect();
