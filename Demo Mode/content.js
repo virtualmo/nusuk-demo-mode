@@ -4,6 +4,7 @@
 (() => {
   if (window.__demoModeLoaded) return;
   window.__demoModeLoaded = true;
+  document.documentElement.setAttribute('data-demo-mode', chrome.runtime.getManifest().version);
 
   // Hide the page until the first clean-up, so nothing flashes on screen.
   const cloak = document.createElement('style');
@@ -254,7 +255,9 @@
         else if (el.dataset.demoBlur && !el.dataset.demoSpot && !el.dataset.demoDate) { el.style.removeProperty('filter'); delete el.dataset.demoBlur; }
       }
       for (const a of ['title', 'aria-label', 'placeholder', 'alt']) { const v = el.getAttribute(a); if (v) { const f = fix(v); if (f !== v) el.setAttribute(a, f); } }
-      const sr = (chrome.dom && chrome.dom.openOrClosedShadowRoot) ? chrome.dom.openOrClosedShadowRoot(el) : el.shadowRoot;
+      // chrome.dom.openOrClosedShadowRoot throws on SVG icons, so only ask HTML elements, and never let it stop the scan
+      let sr = null;
+      if (el instanceof HTMLElement) { try { sr = (chrome.dom && chrome.dom.openOrClosedShadowRoot) ? chrome.dom.openOrClosedShadowRoot(el) : el.shadowRoot; } catch (e) { sr = el.shadowRoot; } }
       if (sr) { if (!seenRoots.has(sr)) { seenRoots.add(sr); observe(sr); } learnFrom(sr); scrub(sr); }
     }
     if (document.title) { const f = fix(document.title); if (f !== document.title) document.title = f; }
@@ -275,13 +278,14 @@
     return saving;
   }
 
-  function pass() {
+  function pass() { try { passInner(); } catch (e) { console.debug('Demo Mode:', e); } }
+  function passInner() {
     const root = document.body || document.documentElement;
     if (NUSUK) { nusukHeader(document); if (/^\/profile\/[0-9a-f\-]{36}$/i.test(location.pathname)) nusukProfile(document); }
     learnFrom(root);
     if (pending.length) { learned = union(learned, pending); buildRules(learned, extra); saveLearned(); }
     scrub(root);
-    hideSplitDates(root);
+    try { hideSplitDates(root); } catch (e) { /* keep going */ }
   }
 
   let queued = false;

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Demo Mode – Hide My Details",
-  "version": "2.2",
+  "version": "2.3",
   "description": "Hides your name, passport, date of birth, IBAN, email and phone on screen while you record or share it. No setup.",
   "permissions": ["storage", "tabs"],
   "host_permissions": ["<all_urls>"],
