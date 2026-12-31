@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <div class="row top">
+    <div><div class="title">Demo Mode</div><div class="sub" id="state">On</div></div>
+    <label class="switch"><input type="checkbox" id="on"><span></span></label>
+  </div>
+  <p class="note">Hides your name, passport, dates of birth, IBAN, email and phone on screen. Nothing leaves your computer.</p>
+  <p class="count" id="count"></p>
+  <details>
+    <summary>Hide something else</summary>
+    <p class="note">One per line, exactly as it shows on the page.</p>
+    <textarea id="extra" rows="4" placeholder="e.g. 12 Example Street"></textarea>
+    <button id="save">Save</button>
+  </details>
+  <button class="link" id="forget">Forget what it found</button>
+  <script src="popup.js"></script>
+</body></html>
